@@ -81,14 +81,19 @@ disparando os jobs de cada camada via `run_job_task`.
 
 ```mermaid
 flowchart LR
-    dims[ingest_dims<br/>bronze-dim] --> gold[build_gold<br/>gold-job]
+    pii[setup_pii<br/>setup-pii-functions] --> dims[ingest_dims<br/>bronze-dim]
+    dims --> gold[build_gold<br/>gold-job]
     silver[process_silver<br/>silver-job] --> gold
 ```
+
+As funções de mask de PII abrem a cadeia: cada dimensão aplica as máscaras às próprias
+colunas ao ser criada, então elas precisam existir no catálogo antes. O SQL é
+`CREATE OR REPLACE`, então reaplicar a cada ciclo é idempotente.
 
 | Job | Trigger |
 |---|---|
 | `dm-pipeline` (orquestrador) | agendado diariamente (único schedule do batch) |
-| `bronze-dim`, `silver-job`, `gold-job` | sem schedule próprio — disparados pela cadeia |
+| `setup-pii-functions`, `bronze-dim`, `silver-job`, `gold-job` | sem schedule próprio — disparados pela cadeia |
 | `bronze-streaming` | schedule próprio (a cada 30 min) — ingestão contínua |
 
 > `gold` só inicia quando **dims** e **silver** concluem. A ingestão de streaming
