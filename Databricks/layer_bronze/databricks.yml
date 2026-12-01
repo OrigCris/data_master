@@ -27,7 +27,6 @@ variables:
   SP_TENANT_ID_SECRET:     { default: ServicePrincipalDTBTenantId }
   CHECKPOINT_BASE: { default: "/Volumes/prd/b_dm_callcenter/checkpoints/bronze" }
   STREAM_NOTEBOOK: { default: "${workspace.root_path}/files/notebooks/bronze_streaming" }
-  RUN_AS_USER: { default: "cristiano.tecnologia.data@hotmail.com" }
 
 # A lib compartilhada vira wheel e é anexada aos jobs: a Bronze usa `transforms.contracts`
 # para o parse estrutural e as dimensões usam `security` para aplicar as column masks.
@@ -98,8 +97,10 @@ resources:
         - job_cluster_key: cluster-job-stream-bronze
           new_cluster:
             spark_version: 15.4.x-scala2.12
-            data_security_mode: SINGLE_USER
-            single_user_name: ${var.RUN_AS_USER}
+            # Isolamento de usuário como no resto do pipeline: é o modo em que o Unity
+            # Catalog aplica column mask, e o endpoint Kafka do Event Hubs autentica
+            # por OAuth normalmente sob ele — a ingestão não precisa de exceção.
+            data_security_mode: USER_ISOLATION
             node_type_id: Standard_D4ds_v6
             num_workers: 1
 
