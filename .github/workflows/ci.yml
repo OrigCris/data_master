@@ -56,12 +56,12 @@ jobs:
         if: env.DATABRICKS_TOKEN != ''
         run: printf '[prd]\nhost = %s\ntoken = %s\n' "$DATABRICKS_HOST" "$DATABRICKS_TOKEN" > ~/.databrickscfg
 
-      - name: Validate bundles (bronze/silver/gold)
-        # O bundle `orchestration` não é validado aqui: ele resolve os job ids das
-        # camadas por nome (lookup), exigindo que já estejam publicados no workspace.
+      - name: Validate bundles (essential/bronze/silver/gold)
+        # O bundle `orchestration` não é validado aqui: ele resolve por nome (lookup) os
+        # job ids das camadas e do setup de PII, exigindo que já estejam publicados.
         if: env.DATABRICKS_TOKEN != ''
         run: |
-          for layer in layer_bronze layer_silver layer_gold; do
+          for layer in essential layer_bronze layer_silver layer_gold; do
             echo "== validate $layer =="
             (cd "Databricks/$layer" && databricks bundle validate) || exit 1
           done
