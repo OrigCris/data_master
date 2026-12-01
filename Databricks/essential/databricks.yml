@@ -39,7 +39,7 @@ resources:
       name: "setup-databases"
       tasks:
         - task_key: create_databases
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ./create_databases.ipynb
           timeout_seconds: 0
@@ -50,7 +50,7 @@ resources:
       name: "setup-pii-functions"
       tasks:
         - task_key: setup_pii_functions
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ./setup_pii_functions.ipynb
             base_parameters:
@@ -66,7 +66,7 @@ resources:
       name: "benchmark"
       tasks:
         - task_key: benchmark
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ./benchmark.ipynb
           libraries:

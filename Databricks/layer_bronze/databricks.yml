@@ -50,7 +50,7 @@ resources:
           # Cluster all-purpose Shared (USER_ISOLATION): obrigatório para consultar as
           # dimensões, porque column mask do Unity Catalog não é aplicada em cluster
           # assigned — a consulta é recusada em vez de devolver dado sem máscara.
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ${workspace.root_path}/files/notebooks/bronze_dim_clientes
             base_parameters:
@@ -65,7 +65,7 @@ resources:
 
         - task_key: create_dim_assistentes
           description: Cria/atualiza a dimensão de assistentes (Bronze)
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ${workspace.root_path}/files/notebooks/bronze_dim_assistentes
             base_parameters:
@@ -96,7 +96,7 @@ resources:
           # Mesmo cluster Shared da dimensão: o endpoint Kafka do Event Hubs autentica
           # por OAuth normalmente sob USER_ISOLATION, então a ingestão não precisa de
           # compute separado.
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ${var.STREAM_NOTEBOOK}
             base_parameters:
@@ -116,7 +116,7 @@ resources:
 
         - task_key: ingest_calls
           description: "Event Hubs → Bronze: calls (AvailableNow)"
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ${var.STREAM_NOTEBOOK}
             base_parameters:
@@ -136,7 +136,7 @@ resources:
 
         - task_key: ingest_surveys
           description: "Event Hubs → Bronze: surveys (AvailableNow)"
-          existing_cluster_id: 1201-150120-h4rj0qer
+          existing_cluster_id: 1201-201520-ztup8yb7
           notebook_task:
             notebook_path: ${var.STREAM_NOTEBOOK}
             base_parameters:
