@@ -362,17 +362,15 @@ def create_cluster(
     workers: int = typer.Option(1, help="Número de workers (0 = single node)."),
     spark_version: str = typer.Option("15.4.x-scala2.12", help="Databricks Runtime (LTS)."),
     autotermination: int = typer.Option(20, help="Minutos ociosos até o auto-desligamento."),
-    set_in_bundles: bool = typer.Option(True, "--set-in-bundles/--no-set-in-bundles",
-                                        help="Substitui o placeholder <ID_CLUSTER> dos bundles pelo id."),
     profile: str = typer.Option("prd", "--profile", "-p"),
 ):
-    """Cria (ou reutiliza) um cluster all-purpose e injeta o `cluster_id` nos bundles.
+    """Cria (ou reutiliza) um cluster all-purpose e imprime o `cluster_id`.
 
     Cluster pequeno com `data_security_mode = SINGLE_USER` (exigido pelo Unity Catalog) e
     autotermination curto (FinOps). Idempotente: se já existe um cluster com o mesmo nome,
-    devolve o id existente em vez de criar outro. Por padrão substitui o placeholder
-    `<ID_CLUSTER>` dos bundles (branch de teste) pelo id resolvido — use `--no-set-in-bundles`
-    para apenas imprimir. Requer o profile do Databricks configurado (`dm setup-databricks`).
+    devolve o id existente em vez de criar outro. Serve para execução interativa/ad-hoc: os
+    jobs dos bundles sobem com **job cluster** próprio, então o id não é escrito em lugar
+    nenhum. Requer o profile do Databricks configurado (`dm setup-databricks`).
     """
     def dbx(args, check=True):
         return _dbx(args, profile=profile, check=check)
@@ -403,36 +401,7 @@ def create_cluster(
         typer.secho(f"[+] cluster '{name}' criado (cluster_id={cluster_id}, {node_type}, {workers} worker(s))", fg=typer.colors.GREEN)
 
     typer.secho(f"\n  cluster_id: {cluster_id}", fg=typer.colors.CYAN, bold=True)
-
-    if set_in_bundles:
-        _inject_cluster_id(cluster_id)
-    else:
-        typer.secho("  Para preencher os bundles depois: dm create-cluster (com --set-in-bundles)", fg=typer.colors.BRIGHT_BLACK)
-
-
-# Casa a linha `existing_cluster_id: <valor>` em qualquer bundle, seja o placeholder
-# `<ID_CLUSTER>` ou um id concreto de um ambiente anterior.
-_CLUSTER_ID_RE = re.compile(r"(existing_cluster_id:[ \t]*)(\S+)")
-
-
-def _inject_cluster_id(cluster_id: str) -> None:
-    """Aponta todo `existing_cluster_id` dos databricks.yml dos bundles (branch de teste)
-    para `cluster_id`. Cross-platform (sem grep/sed) e idempotente: reescreve o VALOR
-    atual — placeholder `<ID_CLUSTER>` ou id de um ambiente recriado — então rodar após
-    um rebuild atualiza os bundles com o id novo; rodar com o mesmo id é no-op."""
-    bundles_root = REPO_ROOT / "Databricks"
-    touched = 0
-    for yml in bundles_root.glob("*/databricks.yml"):
-        text = yml.read_text(encoding="utf-8")
-        new_text = _CLUSTER_ID_RE.sub(rf"\g<1>{cluster_id}", text)
-        if new_text != text:
-            yml.write_text(new_text, encoding="utf-8")
-            typer.secho(f"  [~] {yml.relative_to(REPO_ROOT)} → {cluster_id}", fg=typer.colors.GREEN)
-            touched += 1
-    if touched:
-        typer.secho(f"✓ {touched} bundle(s) atualizados com o cluster_id.", fg=typer.colors.GREEN)
-    else:
-        typer.secho(f"  [=] bundles já apontam para {cluster_id} (nada a fazer).", fg=typer.colors.BRIGHT_BLACK)
+    typer.secho("  Uso interativo/ad-hoc: os jobs dos bundles sobem com job cluster próprio.", fg=typer.colors.BRIGHT_BLACK)
 
 
 @app.command()

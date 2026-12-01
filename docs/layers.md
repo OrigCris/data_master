@@ -12,10 +12,10 @@ do Unity Catalog, com **MANAGED LOCATION** por camada no ADLS Gen2.
 ## Bronze — landing imutável
 
 - **Streaming**: Event Hubs → Delta via `readStream` com **`Trigger.AvailableNow`**. O
-  evento é **parseado contra o contrato versionado** (`transforms.contracts`) e persistido
+  evento é **parseado contra o contrato** da tabela (`transforms.contracts`) e persistido
   já **estruturado**, preservando o **payload original** (`raw_payload`) e os metadados do
-  Event Hubs (`offset`, `enqueuedTime`, etc.) + `schema_version`/`ingestion_date`. Sem
-  regras de negócio; payload malformado não é descartado (parsed nulo, auditável).
+  Event Hubs (`offset`, `enqueuedTime`, etc.) + `ingestion_date`. Sem regras de negócio;
+  payload malformado não é descartado (parsed nulo, auditável).
 - **Dimensões**: geradas sinteticamente (Faker) e gravadas como tabelas managed; cada
   dimensão aplica suas próprias column masks de PII.
 - **Append-only**: como só cresce por append, é consumida pela Silver como **fonte de
@@ -25,7 +25,7 @@ do Unity Catalog, com **MANAGED LOCATION** por camada no ADLS Gen2.
 ## Silver — incremental e idempotente
 
 A Silver consome a Bronze (append-only, já estruturada) como **stream Delta + checkpoint**
-(`Trigger.AvailableNow` + `foreachBatch` MERGE), reforça o contrato da tabela
+(`Trigger.AvailableNow` + `foreachBatch` MERGE), confere a estrutura do contrato
 (quarentena idempotente) e aplica **MERGE** por chave de negócio — sem refazer `from_json`.
 Detalhes em [Processamento](processing.md). Benefícios:
 

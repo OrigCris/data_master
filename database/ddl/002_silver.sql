@@ -66,18 +66,18 @@ CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__dq_results (
 ) USING DELTA
 COMMENT 'Resultados das checagens de Data Quality por execução.';
 
--- Dead-letter queue (DLQ): eventos com coluna do contrato ausente/inválida não são
--- descartados, e sim isolados aqui com o payload original e o motivo, para triagem/
--- reprocessamento. Escrita idempotente por event_id (MERGE WHEN NOT MATCHED).
+-- Dead-letter queue (DLQ): eventos que não chegaram na ESTRUTURA do contrato (campos/
+-- tipos do schema) não são descartados, e sim isolados aqui com o payload original e o
+-- motivo, para triagem/reprocessamento. Conteúdo inválido (nulo, faixa, duplicidade) é
+-- assunto do gate de Data Quality, não da DLQ. Escrita idempotente por event_id.
 CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__quarantine (
   event_id       STRING,   -- sha256 da identidade do evento (source|partition|offset)
   payload        STRING,   -- payload original recebido na Bronze
-  error_reason   STRING,   -- missing_or_invalid: <campos>
-  schema_version STRING,   -- versão do contrato aplicado
+  error_reason   STRING,   -- schema_mismatch: <campos> | unparsed_payload
   ingestion_ts   TIMESTAMP,
   source         STRING    -- tabela/fonte de origem do evento
 ) USING DELTA
-COMMENT 'Eventos em quarentena por violação do contrato (colunas do schema).';
+COMMENT 'Eventos em quarentena por violação estrutural do contrato (campos/tipos).';
 
 -- Histórico de métricas de dataset (volume, freshness) para observabilidade:
 -- alimenta a comparação de volume contra a média móvel das execuções anteriores.

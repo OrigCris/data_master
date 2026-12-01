@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS prd.b_dm_callcenter.dim_assistentes (
 COMMENT 'Dimensão de assistentes com hierarquia (supervisor→gerente→superintendente).';
 
 -- Landing de streaming (Event Hubs → Bronze). O evento é parseado contra o contrato
--- versionado da tabela (transforms.contracts): a Bronze guarda o payload original
+-- da tabela (transforms.contracts): a Bronze guarda o payload original
 -- (raw_payload, auditável) E os campos já estruturados, mais os metadados do Event Hubs.
 -- Append-only: serve como fonte de streaming Delta direto para a Silver. Liquid
 -- clustering por data.
@@ -66,7 +66,6 @@ CREATE TABLE IF NOT EXISTS prd.b_dm_callcenter.ura_once (
   offset               STRING,
   enqueuedTime         TIMESTAMP,
   partitionKey         STRING,
-  schema_version       STRING,
   ingestion_ts         TIMESTAMP,
   ingestion_date       DATE
 ) USING DELTA
@@ -86,7 +85,6 @@ CREATE TABLE IF NOT EXISTS prd.b_dm_callcenter.calls_once (
   offset           STRING,
   enqueuedTime     TIMESTAMP,
   partitionKey     STRING,
-  schema_version   STRING,
   ingestion_ts     TIMESTAMP,
   ingestion_date   DATE
 ) USING DELTA CLUSTER BY (ingestion_date)
@@ -102,7 +100,6 @@ CREATE TABLE IF NOT EXISTS prd.b_dm_callcenter.surveys_once (
   offset         STRING,
   enqueuedTime   TIMESTAMP,
   partitionKey   STRING,
-  schema_version STRING,
   ingestion_ts   TIMESTAMP,
   ingestion_date DATE
 ) USING DELTA CLUSTER BY (ingestion_date)
