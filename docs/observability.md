@@ -19,13 +19,20 @@ Provisionado pelo `dm provision` (Bicep, em `infrastructure/bicep/modules/monito
 - **Action Group** — notificação por e-mail (destinatário via parâmetro `alertEmail`,
   sem hardcode).
 - **Alert Rules** — metric alerts por severidade ([`alert-rules.bicep`](../infrastructure/bicep/modules/monitoring/alert-rules.bicep)).
+- **Diagnostic settings** — logs de plataforma para o Log Analytics
+  ([`diagnostics.bicep`](../infrastructure/bicep/modules/monitoring/diagnostics.bicep)):
+  do **Databricks** (`jobs`, `clusters`, `notebook`, `unityCatalog`) e do **Event Hubs**
+  (`OperationalLogs`, `KafkaUserErrorLogs` + métricas). É o que torna execução e falha
+  de job **consultáveis e alertáveis** no Azure Monitor, e não só visíveis na UI do
+  Databricks. As categorias são escolhidas, não todas: cada uma custa ingestão
+  ([FinOps](finops.md)).
 - **Azure Workbook** — dashboard operacional da jornada do dado ([`workbook.bicep`](../infrastructure/bicep/modules/monitoring/workbook.bicep)
   + `workbook.json`), criado **sem configuração manual**; recebe os resource ids reais
   por parâmetro (nenhum id de ambiente hardcoded).
 
-> **Onde abrir**: o workbook é publicado na galeria do Log Analytics (`sourceId`), não
-> na galeria geral do Azure Monitor. O caminho é **Log Analytics workspaces →
-> `log<app><amb><seq>` → Workbooks → "Data Master — Observabilidade"**.
+> **Onde abrir**: **Monitor → Workbooks → "Data Master — Observabilidade"**. O
+> `sourceId` do workbook é a galeria do Azure Monitor, e não um recurso específico,
+> porque ele cobre Function, Event Hubs e links do Databricks.
 
 ## Azure Workbook — jornada do dado
 
@@ -44,6 +51,25 @@ As seções **3, 4 e 6 são documentais** (texto + link para o Databricks): não
 integração Azure↔Databricks que justifique replicar esses dados no workbook sem
 arquitetura nova. As métricas de Event Hubs podem ser separadas por **URA/Calls/Surveys**
 pela dimensão `EntityName` no seletor do tile.
+
+## Consultas de partida (Log Analytics)
+
+Com os diagnostic settings ativos, a execução dos jobs fica consultável:
+
+```kql
+DatabricksJobs
+| where TimeGenerated > ago(1d)
+| summarize execucoes = count() by ActionName
+| order by execucoes desc
+```
+
+```kql
+// Acesso ao dado governado — trilha de auditoria das colunas de PII
+DatabricksUnityCatalog
+| where TimeGenerated > ago(1d)
+| project TimeGenerated, ActionName, Identity, RequestParams
+| order by TimeGenerated desc
+```
 
 ## Alertas implementados (como código, por severidade)
 

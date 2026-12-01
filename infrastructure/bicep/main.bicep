@@ -159,6 +159,16 @@ module workbook 'modules/monitoring/workbook.bicep' = {
   }
 }
 
+// Logs de plataforma (Databricks e Event Hubs) para o Log Analytics.
+module diagnostics 'modules/monitoring/diagnostics.bicep' = {
+  name: 'diagnostics'
+  params: {
+    logAnalyticsId: monitoring.outputs.workspaceId
+    databricksWorkspaceId: databricks.outputs.workspaceId
+    eventHubNamespaceId: eventhub.outputs.namespaceId
+  }
+}
+
 output storageAccount string = storage.outputs.name
 output eventHubNamespaceFqdn string = eventhub.outputs.namespaceFqdn
 output keyVaultUri string = keyvault.outputs.vaultUri

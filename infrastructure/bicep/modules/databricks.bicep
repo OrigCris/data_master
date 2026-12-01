@@ -26,4 +26,5 @@ resource workspace 'Microsoft.Databricks/workspaces@2024-05-01' = {
 }
 
 output workspaceUrl string = 'https://${workspace.properties.workspaceUrl}'
+output workspaceId string = workspace.id
 output accessConnectorPrincipalId string = ac.identity.principalId

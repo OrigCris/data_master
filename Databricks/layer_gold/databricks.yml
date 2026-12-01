@@ -15,6 +15,14 @@ workspace:
   # Host resolvido pelo profile do Databricks CLI (~/.databrickscfg), fora do versionamento.
   profile: prd
 
+# A lib compartilhada vira wheel e é anexada aos jobs: as visões usam `transforms`
+# para garantir a tabela de destino com o liquid clustering, sem reimplementar.
+artifacts:
+  dm_lib:
+    type: whl
+    path: ../lib
+    build: python -m build --wheel
+
 targets:
   prd:
     default: true
@@ -36,6 +44,8 @@ resources:
               bronze_schema: ${var.BRONZE_SCHEMA}
               silver_schema: ${var.SILVER_SCHEMA}
               gold_schema:   ${var.GOLD_SCHEMA}
+          libraries:
+            - whl: ../lib/dist/*.whl
           timeout_seconds: 0
 
         - task_key: create_visao_ura_calls_gold
@@ -47,4 +57,6 @@ resources:
               catalog:       ${var.CATALOG}
               silver_schema: ${var.SILVER_SCHEMA}
               gold_schema:   ${var.GOLD_SCHEMA}
+          libraries:
+            - whl: ../lib/dist/*.whl
           timeout_seconds: 0

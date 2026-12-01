@@ -1,7 +1,7 @@
 # `Databricks/lib` — Bibliotecas compartilhadas
 
-Código reutilizável pelos notebooks das camadas, mantido fora dos notebooks para
-ser **versionável, testável e livre de duplicação**. Cada pacote é importável
+Código reutilizável pelos notebooks das camadas — Bronze, Silver e Gold —, mantido
+fora dos notebooks para ser **versionável, testável e livre de duplicação**. Cada pacote é importável
 tanto pelos jobs no Databricks quanto pela suíte de testes local (`tests/`).
 
 | Pacote | Responsabilidade | Principais APIs |
