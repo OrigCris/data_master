@@ -30,7 +30,7 @@ resources:
       tasks:
         - task_key: create_ura_silver
           description: Cria/atualiza os dados da tabela TABE_URA_ANLT (silver)
-          existing_cluster_id: 0902-204343-vxrvf73n
+          existing_cluster_id: 1201-150120-h4rj0qer
           notebook_task:
             notebook_path: ./notebooks/silver_ura.ipynb
           libraries:
@@ -39,7 +39,7 @@ resources:
 
         - task_key: create_calls_silver
           description: Cria/atualiza os dados da tabela TABE_CALLS (silver)
-          existing_cluster_id: 0902-204343-vxrvf73n
+          existing_cluster_id: 1201-150120-h4rj0qer
           notebook_task:
             notebook_path: ./notebooks/silver_calls.ipynb
           libraries:
@@ -48,7 +48,7 @@ resources:
 
         - task_key: create_surveys_silver
           description: Cria/atualiza os dados da tabela TABE_PESQ_URA (silver)
-          existing_cluster_id: 0902-204343-vxrvf73n
+          existing_cluster_id: 1201-150120-h4rj0qer
           notebook_task:
             notebook_path: ./notebooks/silver_pesq_ura.ipynb
           libraries:
