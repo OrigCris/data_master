@@ -16,6 +16,7 @@ pytest.importorskip("delta")
 from delta import configure_spark_with_delta_pip  # noqa: E402
 from pyspark.sql import SparkSession  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
+from quality import Expectation  # noqa: E402
 from transforms import SilverStream  # noqa: E402
 
 pytestmark = pytest.mark.integration
@@ -57,15 +58,28 @@ def test_stream_checkpoint_merge_idempotente(spark, tmp_path):
     spark.sql(f"CREATE TABLE {bronze} (id STRING, val STRING) USING DELTA")
     _append_events(spark, bronze, [("1", "a"), ("2", "b"), ("3", "c")])
 
+    # Com o gate de DQ ligado: o histórico de resultados é criado na primeira escrita,
+    # caminho que `mode("append")` sozinho não cobre.
+    dq_results = "spark_catalog.it.__dq_results"
+    checks = [Expectation.not_null("ID")]
+
     stream = SilverStream(spark)
-    stream.run(bronze, silver, _transform, keys=["ID"], checkpoint_location=checkpoint)
+    stream.run(
+        bronze, silver, _transform, keys=["ID"], checkpoint_location=checkpoint,
+        expectations=checks, dq_results_table=dq_results,
+    )
+
+    assert spark.table(dq_results).count() > 0, "o gate precisa registrar o resultado"
 
     first = {r["ID"]: r["VAL"] for r in spark.table(silver).collect()}
     assert first == {"1": "a", "2": "b", "3": "c"}
 
     # Atualiza o ID 2 e adiciona o ID 4; reexecuta com o MESMO checkpoint.
     _append_events(spark, bronze, [("2", "B2"), ("4", "d")])
-    stream.run(bronze, silver, _transform, keys=["ID"], checkpoint_location=checkpoint)
+    stream.run(
+        bronze, silver, _transform, keys=["ID"], checkpoint_location=checkpoint,
+        expectations=checks, dq_results_table=dq_results,
+    )
 
     rows = spark.table(silver).collect()
     result = {r["ID"]: r["VAL"] for r in rows}
