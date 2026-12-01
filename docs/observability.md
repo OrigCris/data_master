@@ -23,6 +23,10 @@ Provisionado pelo `dm provision` (Bicep, em `infrastructure/bicep/modules/monito
   + `workbook.json`), criado **sem configuração manual**; recebe os resource ids reais
   por parâmetro (nenhum id de ambiente hardcoded).
 
+> **Onde abrir**: o workbook é publicado na galeria do Log Analytics (`sourceId`), não
+> na galeria geral do Azure Monitor. O caminho é **Log Analytics workspaces →
+> `log<app><amb><seq>` → Workbooks → "Data Master — Observabilidade"**.
+
 ## Azure Workbook — jornada do dado
 
 O workbook responde a perguntas operacionais ("se ficar vermelho, o que investigar?"):
