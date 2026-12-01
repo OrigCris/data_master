@@ -27,6 +27,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
+from ._delta import ensure_history_table
+
 try:  # pragma: no cover - runtime Spark
     from pyspark.sql import DataFrame, SparkSession
     from pyspark.sql import functions as F
@@ -141,6 +143,7 @@ class QualityReport:
         ]
         cols = ["dataset", "expectation", "column", "severity", "failed_rows", "passed", "checked_at"]
         df = spark.createDataFrame(rows, cols)
+        ensure_history_table(spark, table_fqn, df)
         df.write.format("delta").mode("append").saveAsTable(table_fqn)
 
 

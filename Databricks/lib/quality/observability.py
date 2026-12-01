@@ -18,6 +18,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
+from ._delta import ensure_history_table
+
 try:  # pragma: no cover - runtime Spark
     from pyspark.sql import SparkSession
     from pyspark.sql import functions as F
@@ -204,4 +206,6 @@ def _persist_metrics(spark: SparkSession, metrics_table: str, report: Observabil
     if not rows:
         return
     cols = ["dataset", "metric", "metric_value", "observed_date", "observed_at"]
-    spark.createDataFrame(rows, cols).write.format("delta").mode("append").saveAsTable(metrics_table)
+    df = spark.createDataFrame(rows, cols)
+    ensure_history_table(spark, metrics_table, df)
+    df.write.format("delta").mode("append").saveAsTable(metrics_table)
