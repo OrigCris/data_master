@@ -14,12 +14,14 @@ from .stream_merge import (
     ensure_table,
     merge_quarantine,
     merge_upsert,
+    schema_to_ddl,
 )
 
 __all__ = [
     "SilverStream",
     "build_merge_on",
     "build_create_table",
+    "schema_to_ddl",
     "assert_fqn",
     "ensure_table",
     "merge_upsert",

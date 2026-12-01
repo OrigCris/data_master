@@ -79,13 +79,23 @@ def assert_fqn(fqn: str) -> tuple[str, str, str]:
     return parts[0], parts[1], parts[2]
 
 
+def schema_to_ddl(schema) -> str:
+    """Converte um schema Spark na lista de colunas do `CREATE TABLE` (função pura).
+
+    Monta `nome tipo` por campo a partir de `simpleString()`, que é a representação SQL
+    do tipo (`string`, `int`, `timestamp`, `decimal(10,2)`). Os nomes vão entre crases
+    para não colidir com palavra reservada.
+    """
+    return ", ".join(f"`{f.name}` {f.dataType.simpleString()}" for f in schema.fields)
+
+
 def build_create_table(fqn: str, columns_ddl: str, cluster_by: Sequence[str] | None = None) -> str:
     """Monta o `CREATE TABLE IF NOT EXISTS` da tabela alvo (função pura).
 
-    >>> build_create_table("prd.s.t", "ID_CHAM STRING, VL_NOTA INT")
-    'CREATE TABLE IF NOT EXISTS prd.s.t (ID_CHAM STRING, VL_NOTA INT) USING DELTA'
-    >>> build_create_table("prd.s.t", "ID STRING", ["CD_PERI", "ID"])
-    'CREATE TABLE IF NOT EXISTS prd.s.t (ID STRING) USING DELTA CLUSTER BY (CD_PERI, ID)'
+    >>> build_create_table("prd.s.t", "`ID_CHAM` string, `VL_NOTA` int")
+    'CREATE TABLE IF NOT EXISTS prd.s.t (`ID_CHAM` string, `VL_NOTA` int) USING DELTA'
+    >>> build_create_table("prd.s.t", "`ID` string", ["CD_PERI", "ID"])
+    'CREATE TABLE IF NOT EXISTS prd.s.t (`ID` string) USING DELTA CLUSTER BY (CD_PERI, ID)'
     """
     clustering = f" CLUSTER BY ({', '.join(cluster_by)})" if cluster_by else ""
     return f"CREATE TABLE IF NOT EXISTS {fqn} ({columns_ddl}) USING DELTA{clustering}"
@@ -103,7 +113,7 @@ def ensure_table(spark: SparkSession, fqn: str, template_df: DataFrame, cluster_
     assert_fqn(fqn)
     # Identificadores internos e validados (assert_fqn; schema e chaves vêm do próprio
     # DataFrame e de código) — sem input de usuário, logo sem vetor de injeção.
-    spark.sql(build_create_table(fqn, template_df.schema.toDDL(), cluster_by))  # nosec B608
+    spark.sql(build_create_table(fqn, schema_to_ddl(template_df.schema), cluster_by))  # nosec B608
 
 
 def merge_upsert(
