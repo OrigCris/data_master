@@ -1,6 +1,6 @@
 """Testes das funções puras da lib de transforms (sem Spark)."""
 import pytest
-from transforms.stream_merge import assert_fqn, build_merge_on
+from transforms.stream_merge import assert_fqn, build_create_table, build_merge_on
 
 
 def test_build_merge_on_uma_chave():
@@ -30,3 +30,22 @@ def test_assert_fqn_valido(fqn):
 def test_assert_fqn_invalido(fqn):
     with pytest.raises(ValueError):
         assert_fqn(fqn)
+
+
+def test_build_create_table_sem_clustering():
+    sql = build_create_table("prd.s_dm_callcenter.__quarantine", "event_id STRING, payload STRING")
+    assert sql == (
+        "CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__quarantine "
+        "(event_id STRING, payload STRING) USING DELTA"
+    )
+
+
+def test_build_create_table_com_clustering():
+    sql = build_create_table("prd.s.tabe_calls", "ID_CHAM STRING", ["CD_PERI", "DT_INIC", "ID_CHAM"])
+    assert sql.endswith("USING DELTA CLUSTER BY (CD_PERI, DT_INIC, ID_CHAM)")
+
+
+def test_build_create_table_e_if_not_exists():
+    """A criação precisa tolerar corrida: as tarefas da camada compartilham a DLQ e os
+    resultados de DQ, e rodam em paralelo no mesmo job."""
+    assert build_create_table("c.s.t", "ID STRING").startswith("CREATE TABLE IF NOT EXISTS ")

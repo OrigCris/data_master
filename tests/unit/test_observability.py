@@ -3,6 +3,8 @@
 A decisão de anomalia de volume, o corte de freshness e a média móvel são funções
 puras — a coleta das métricas depende do Spark e não é exercitada aqui.
 """
+from datetime import date
+
 from quality.observability import (
     ObservabilityReport,
     ObservationResult,
@@ -72,3 +74,21 @@ def test_report_gate_por_severidade():
     # a única falha é warn → não interrompe
     assert rep.critical_failures == []
     rep.raise_if_critical_failed()
+
+
+def test_report_sem_metricas_nao_falha():
+    """Relatório vazio (alvo inexistente) passa e não tem falha crítica.
+
+    É o estado da primeira execução com a origem ainda vazia: não há dataset para
+    perfilar, e isso não é anomalia — o gate de observabilidade não pode derrubar o job
+    por ausência de dado.
+    """
+    report = ObservabilityReport(
+        dataset="prd.s_dm_callcenter.tabe_pesq_ura",
+        observed_date=date(2026, 1, 1),
+        results=[ObservationResult("row_count", None, "warn", True, "alvo ainda não existe — nada a observar")],
+    )
+    assert report.passed
+    assert report.critical_failures == []
+    report.raise_if_critical_failed()
+    assert "nada a observar" in report.summary()

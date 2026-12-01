@@ -49,6 +49,8 @@ quantidade/número · `IN_` indicador · `VL_`/`PC_` valor/percentual · `DS_` d
   (payload original + motivo), em vez de descartados; idempotente por `event_id`.
 - `s_dm_callcenter.__dataset_metrics` — histórico de métricas de dataset (volume,
   freshness) que alimenta a observabilidade.
+- `s_dm_callcenter.__benchmark_results` — histórico das execuções do
+  [benchmark](benchmark.md) (uma linha por run).
 
 ---
 

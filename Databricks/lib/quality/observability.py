@@ -147,7 +147,19 @@ def run_observability(
     O resultado é persistido em `metrics_table` (append) para alimentar as próximas
     comparações. A severidade das checagens é `warn` por padrão — observabilidade
     sinaliza, não interrompe o pipeline — mas pode ser elevada a `critical`.
+
+    Enquanto o alvo não existir — primeira execução com a origem ainda vazia, em que o
+    MERGE não chegou a criar a tabela — não há dataset para perfilar: devolve um
+    relatório dizendo isso, sem métrica e sem falha. Observar o que ainda não existe não
+    é anomalia.
     """
+    if not spark.catalog.tableExists(target_table_fqn):
+        return ObservabilityReport(
+            dataset=target_table_fqn,
+            observed_date=date.today(),
+            results=[ObservationResult("row_count", None, volume_severity, True, "alvo ainda não existe — nada a observar")],
+        )
+
     lo, hi = volume_bounds
     tbl = spark.table(target_table_fqn)
 

@@ -48,6 +48,13 @@ from dm.builders import (
     resolve_layers,
 )
 
+# As mensagens usam símbolos UTF-8 (✓, →, ~). No Windows, stdout em cp1252 — console
+# legado ou saída redirecionada (pipe, log de CI) — faz um print simples abortar o
+# comando com UnicodeEncodeError, mesmo com o trabalho já concluído.
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 app = typer.Typer(help="Data Master CLI — provisiona, publica e opera o pipeline de call center.")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -362,15 +369,23 @@ def create_cluster(
     workers: int = typer.Option(1, help="Número de workers (0 = single node)."),
     spark_version: str = typer.Option("15.4.x-scala2.12", help="Databricks Runtime (LTS)."),
     autotermination: int = typer.Option(20, help="Minutos ociosos até o auto-desligamento."),
+    access_mode: str = typer.Option("USER_ISOLATION", "--access-mode",
+                                    help="USER_ISOLATION (Shared) ou SINGLE_USER (Assigned)."),
     profile: str = typer.Option("prd", "--profile", "-p"),
 ):
     """Cria (ou reutiliza) um cluster all-purpose e imprime o `cluster_id`.
 
-    Cluster pequeno com `data_security_mode = SINGLE_USER` (exigido pelo Unity Catalog) e
-    autotermination curto (FinOps). Idempotente: se já existe um cluster com o mesmo nome,
-    devolve o id existente em vez de criar outro. Serve para execução interativa/ad-hoc: os
-    jobs dos bundles sobem com **job cluster** próprio, então o id não é escrito em lugar
-    nenhum. Requer o profile do Databricks configurado (`dm setup-databricks`).
+    Cluster pequeno com autotermination curto (FinOps). Idempotente: se já existe um
+    cluster com o mesmo nome, devolve o id existente em vez de criar outro. Serve para
+    execução interativa/ad-hoc: os jobs dos bundles sobem com **job cluster** próprio,
+    então o id não é escrito em lugar nenhum.
+
+    O modo de acesso padrão é **USER_ISOLATION** (Shared) porque as dimensões da Bronze
+    têm *column mask* do Unity Catalog, e consultar tabela mascarada não é suportado em
+    cluster *assigned*. Use `--access-mode SINGLE_USER` para o caso oposto: a ingestão
+    de streaming, cujo Kafka/Event Hubs precisa de um login callback handler (classe
+    JVM) que cluster Shared bloqueia. Requer o profile configurado
+    (`dm setup-databricks`).
     """
     def dbx(args, check=True):
         return _dbx(args, profile=profile, check=check)
@@ -383,22 +398,22 @@ def create_cluster(
         cluster_id = existing["cluster_id"]
         typer.secho(f"[=] cluster '{name}' já existe (cluster_id={cluster_id})", fg=typer.colors.YELLOW)
     else:
-        # SINGLE_USER precisa do dono nomeado — o próprio usuário autenticado.
-        me = _json_body(dbx(["current-user", "me", "-o", "json"]).stdout, {})
-        owner = me.get("userName", "")
         spec = {
             "cluster_name": name,
             "spark_version": spark_version,
             "node_type_id": node_type,
             "num_workers": workers,
             "autotermination_minutes": autotermination,
-            "data_security_mode": "SINGLE_USER",
-            "single_user_name": owner,
+            "data_security_mode": access_mode,
             "runtime_engine": "STANDARD",
         }
+        if access_mode == "SINGLE_USER":
+            # Assigned exige o dono nomeado — o próprio usuário autenticado.
+            me = _json_body(dbx(["current-user", "me", "-o", "json"]).stdout, {})
+            spec["single_user_name"] = me.get("userName", "")
         created = _json_body(dbx(["clusters", "create", "--no-wait", "--json", json.dumps(spec)]).stdout, {})
         cluster_id = created.get("cluster_id", "")
-        typer.secho(f"[+] cluster '{name}' criado (cluster_id={cluster_id}, {node_type}, {workers} worker(s))", fg=typer.colors.GREEN)
+        typer.secho(f"[+] cluster '{name}' criado (cluster_id={cluster_id}, {node_type}, {workers} worker(s), {access_mode})", fg=typer.colors.GREEN)
 
     typer.secho(f"\n  cluster_id: {cluster_id}", fg=typer.colors.CYAN, bold=True)
     typer.secho("  Uso interativo/ad-hoc: os jobs dos bundles sobem com job cluster próprio.", fg=typer.colors.BRIGHT_BLACK)

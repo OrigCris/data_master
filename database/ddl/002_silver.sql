@@ -79,6 +79,22 @@ CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__quarantine (
 ) USING DELTA
 COMMENT 'Eventos em quarentena por violação estrutural do contrato (campos/tipos).';
 
+-- Histórico do harness de benchmark: uma linha por execução (ver docs/benchmark.md).
+-- As tabelas de carga do experimento (__bench_bronze / __bench_silver) são descartáveis
+-- e recriadas por cada run, por isso não são declaradas aqui.
+CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__benchmark_results (
+  scenario          STRING,    -- rótulo do cenário (A, B, C, ...)
+  volume            BIGINT,    -- linhas geradas na Bronze sintética
+  num_workers       INT,       -- rótulo: workers do cluster usado
+  node_type         STRING,    -- rótulo: SKU da VM dos nós
+  duration_s        DOUBLE,    -- duração cronometrada do SilverStream
+  throughput_rows_s DOUBLE,    -- output_rows / duration_s
+  input_rows        BIGINT,
+  output_rows       BIGINT,    -- igual a input_rows quando o MERGE não duplica
+  run_at            TIMESTAMP
+) USING DELTA
+COMMENT 'Resultados medidos do benchmark Bronze→Silver (um registro por execução).';
+
 -- Histórico de métricas de dataset (volume, freshness) para observabilidade:
 -- alimenta a comparação de volume contra a média móvel das execuções anteriores.
 CREATE TABLE IF NOT EXISTS prd.s_dm_callcenter.__dataset_metrics (
