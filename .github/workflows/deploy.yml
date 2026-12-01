@@ -10,7 +10,7 @@ on:
         required: true
         default: all
         type: choice
-        options: [all, layer_bronze, layer_silver, layer_gold, orchestration]
+        options: [all, essential, layer_bronze, layer_silver, layer_gold, orchestration]
 
 permissions:
   contents: read
@@ -36,8 +36,10 @@ jobs:
         run: |
           set -euo pipefail
           bundles="${{ github.event.inputs.layer }}"
-          # Camadas primeiro; orquestração por último (resolve os job ids por nome).
-          if [ "$bundles" = "all" ]; then bundles="layer_bronze layer_silver layer_gold orchestration"; fi
+          # Mesma ordem do `dm deploy all`: o essential primeiro (schemas, Volumes e
+          # funções de PII), as camadas no meio, a orquestração por último — ela
+          # resolve os job ids das outras por nome.
+          if [ "$bundles" = "all" ]; then bundles="essential layer_bronze layer_silver layer_gold orchestration"; fi
           for b in $bundles; do
             echo "== deploy $b =="
             (cd "Databricks/$b" && databricks bundle deploy -t prd)
