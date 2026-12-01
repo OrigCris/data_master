@@ -9,6 +9,7 @@ from .stream_merge import (
     SilverStream,
     add_transfer_indicators,
     assert_fqn,
+    build_create_table,
     build_merge_on,
     ensure_table,
     merge_quarantine,
@@ -18,6 +19,7 @@ from .stream_merge import (
 __all__ = [
     "SilverStream",
     "build_merge_on",
+    "build_create_table",
     "assert_fqn",
     "ensure_table",
     "merge_upsert",

@@ -1,37 +1,62 @@
 # 16. Benchmark e Performance
 
-Experimento reprodutível para medir performance e escala do caminho arquitetural
-central (streaming Delta + `foreachBatch` MERGE). O harness gera carga controlada, mede a execução
-**real** e registra os números — a tabela de resultados abaixo é preenchida rodando os
-cenários, não estimada.
+Experimento reprodutível para medir a performance do caminho arquitetural central
+(Bronze → Silver: streaming Delta + `foreachBatch` MERGE). O harness gera carga
+controlada, mede a execução **real** e registra o resultado — os números abaixo vêm de
+uma execução, não de estimativa.
 
 ## Harness
 O notebook [`Databricks/essential/benchmark.ipynb`](../Databricks/essential/benchmark.ipynb)
-recebe `scenario`, `volume`, `num_workers` e `node_type`, gera a carga sintética na
-Bronze (append-only), executa a Silver medindo `duration_s`/`throughput_rows_s` e faz
-*append* em `__benchmark_results`. Cada cenário é uma linha acumulada nessa tabela.
+gera uma Bronze sintética **já estruturada** (mesmo formato que a Bronze de produção
+entrega à Silver), executa o `SilverStream` cronometrando **apenas** essa etapa e faz
+*append* do resultado em `__benchmark_results`. Cada execução acumula uma linha.
 
-## Metodologia
-1. Definir o cluster no bundle (`num_workers`, `node_type`) e rodar o harness com o
-   `volume` do cenário.
-2. As métricas saem da execução real: duração cronometrada, linhas de saída e
-   throughput; o custo vem do DBU × tempo (ver [FinOps](finops.md)).
-3. Repetir 3× por cenário e tomar a mediana.
+```bash
+dm run benchmark -l essential
+```
 
-## Cenários (matriz de execução)
-Três cenários isolam o efeito do **volume** (A→B) e do **paralelismo** (B→C):
+Widgets: `volume`, `scenario`, `num_workers`, `node_type`. Atenção: `num_workers` e
+`node_type` são **rótulos** gravados na tabela de resultados — eles não redimensionam
+nada. O tamanho real do cluster vem do job cluster declarado no bundle (ou do cluster
+all-purpose, em execução interativa); para variar o paralelismo é esse que muda, e o
+widget serve para que a linha registrada descreva a máquina usada.
 
-| Cenário | Volume | Cluster | duração (s) | throughput (rows/s) | custo (DBU×t) |
+## Resultado medido
+
+| Cenário | Volume | Cluster | duração (s) | throughput (linhas/s) | entrada → saída |
 |---|---|---|---|---|---|
-| A | 1M | `D4ps_v6` × 1 | _(preencher)_ | _(preencher)_ | _(preencher)_ |
-| B | 10M | `D4ps_v6` × 1 | _(preencher)_ | _(preencher)_ | _(preencher)_ |
-| C | 10M | `D4ps_v6` × 2 | _(preencher)_ | _(preencher)_ | _(preencher)_ |
+| A | 1.000.000 | `Standard_D4ds_v6` × 1 worker, DBR 15.4 LTS | **24,29** | **41.169** | 1.000.000 → 1.000.000 |
 
-> Os campos ficam em branco de propósito: preencha com a saída de `__benchmark_results`
-> após rodar cada cenário. A leitura interessante é a **eficiência de scaling** (B→C):
-> dobrar workers raramente reduz o tempo pela metade — quando o gargalo deixa de ser
-> CPU e passa a ser I/O/shuffle, o ganho satura. Use o Spark UI (stages, *shuffle
-> read/write*, *spill*) para atribuir o gargalo.
+Leitura dos números:
+
+- **41 mil linhas/s** no caminho completo — leitura incremental por streaming Delta,
+  `transform` e MERGE idempotente por chave — com **um** worker. São ~148 milhões de
+  linhas/hora, folga confortável para o volume do domínio, em que a ingestão roda a
+  cada 30 min e o batch analítico é diário.
+- **Sem perda e sem duplicação**: `input_rows = output_rows`. É a propriedade que mais
+  importa aqui, porque o `foreachBatch` é *at-least-once* — a contagem igual, em 1M
+  linhas, é a verificação prática do MERGE por chave de negócio (ver
+  [ADR-0002](adrs/0002-incremental-streaming.md)).
+- **24,29 s é só a etapa medida.** A execução do job leva ~2,5 min no total, porque
+  inclui gerar e gravar o 1M sintético e subir o notebook — fora do cronômetro de
+  propósito, para medir a Silver e não o setup do experimento.
+- **É um piso, não um número universal.** O alvo começa vazio, então o MERGE resolve
+  tudo como inserção. Um batch incremental sobre uma Silver grande reescreve arquivos
+  existentes e custa mais; a recomputação por chamada de `tabe_calls`
+  ([Processamento](processing.md)) também adiciona leitura do histórico.
+
+Para medir outro ponto, rode o harness de novo variando `volume` (efeito do volume) ou
+o cluster do job (efeito do paralelismo) e compare as linhas acumuladas em
+`__benchmark_results`. Em paralelismo, o ganho satura quando o gargalo deixa de ser CPU
+e passa a ser I/O/shuffle — o Spark UI (stages, *shuffle read/write*, *spill*) é onde
+se atribui isso.
+
+## Tabelas do experimento
+- `__benchmark_results` — histórico das execuções (uma linha por run), declarado em
+  [`002_silver.sql`](../database/ddl/002_silver.sql).
+- `__bench_bronze` / `__bench_silver` — carga do experimento: cada execução as recria
+  do zero e **as remove no fim**, junto do próprio checkpoint. A camada confiável não
+  guarda tabela de teste.
 
 ## Eixos avaliados
 
@@ -46,7 +71,7 @@ Três cenários isolam o efeito do **volume** (A→B) e do **paralelismo** (B→
 - **Processar só o que chegou** (stream incremental) em vez de full scan.
 - **Liquid clustering** por período → *data skipping*.
 - **`OPTIMIZE`** nas dimensões após overwrite.
-- **Clusters job-scoped** dimensionados ao trabalho.
+- **Clusters dimensionados ao trabalho**, com autotermination curto.
 
 ## Escala futura
 Para volumes muito maiores: aumentar workers/autoscaling, particionar Event Hubs

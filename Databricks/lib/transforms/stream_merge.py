@@ -79,15 +79,31 @@ def assert_fqn(fqn: str) -> tuple[str, str, str]:
     return parts[0], parts[1], parts[2]
 
 
+def build_create_table(fqn: str, columns_ddl: str, cluster_by: Sequence[str] | None = None) -> str:
+    """Monta o `CREATE TABLE IF NOT EXISTS` da tabela alvo (função pura).
+
+    >>> build_create_table("prd.s.t", "ID_CHAM STRING, VL_NOTA INT")
+    'CREATE TABLE IF NOT EXISTS prd.s.t (ID_CHAM STRING, VL_NOTA INT) USING DELTA'
+    >>> build_create_table("prd.s.t", "ID STRING", ["CD_PERI", "ID"])
+    'CREATE TABLE IF NOT EXISTS prd.s.t (ID STRING) USING DELTA CLUSTER BY (CD_PERI, ID)'
+    """
+    clustering = f" CLUSTER BY ({', '.join(cluster_by)})" if cluster_by else ""
+    return f"CREATE TABLE IF NOT EXISTS {fqn} ({columns_ddl}) USING DELTA{clustering}"
+
+
 def ensure_table(spark: SparkSession, fqn: str, template_df: DataFrame, cluster_by: Sequence[str] | None = None) -> None:
-    """Cria a tabela vazia com o schema de `template_df`, se ainda não existir."""
+    """Cria a tabela vazia com o schema de `template_df`, se ainda não existir.
+
+    Um único `CREATE TABLE IF NOT EXISTS`, em vez de consultar o catálogo e depois
+    gravar: as tabelas auxiliares (DLQ, resultados de DQ) são **compartilhadas** pelas
+    tarefas da camada, que rodam em paralelo no mesmo job. Duas chegam aqui ao mesmo
+    tempo, ambas veem a tabela como ausente, e a segunda não pode falhar — nem
+    sobrescrever o que a primeira acabou de criar.
+    """
     assert_fqn(fqn)
-    if not spark.catalog.tableExists(fqn):
-        empty_df = spark.createDataFrame([], template_df.schema)
-        empty_df.write.format("delta").mode("overwrite").saveAsTable(fqn)
-        if cluster_by:
-            cols = ", ".join(cluster_by)
-            spark.sql(f"ALTER TABLE {fqn} CLUSTER BY ({cols})")
+    # Identificadores internos e validados (assert_fqn; schema e chaves vêm do próprio
+    # DataFrame e de código) — sem input de usuário, logo sem vetor de injeção.
+    spark.sql(build_create_table(fqn, template_df.schema.toDDL(), cluster_by))  # nosec B608
 
 
 def merge_upsert(
