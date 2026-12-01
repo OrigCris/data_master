@@ -25,8 +25,9 @@ Esta página registra as decisões mais relevantes, suas alternativas e os
 - **Decisão**: os indicadores de transferência de `tabe_calls` (`IN_TRAF`/`IN_TRAF_INDV`)
   são recalculados sobre a chamada inteira a cada micro-batch, unindo o batch ao
   histórico da Silver. A leitura do alvo é recortada por **data** (`DT_INIC >= menor
-  data do batch − 1 dia`, com *data skipping* pelo `cluster_by`) e pelas **chamadas
-  tocadas** — ver [Processamento](processing.md).
+  data do batch − 1 dia`, filtro que se beneficia do *data skipping* por `DT_INIC`
+  estar no `cluster_by`) e pelas **chamadas tocadas** — ver
+  [Processamento](processing.md).
 - **Por quê**: a janela `lead` por `ID_CHAM` precisa de todos os atendimentos da chamada,
   que não caem necessariamente no mesmo batch; reler o histórico inteiro a cada batch
   custaria caro e cresceria sem limite.

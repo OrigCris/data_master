@@ -25,16 +25,17 @@ except (ImportError, ModuleNotFoundError):  # pragma: no cover
     Window = None  # type: ignore
     F = None  # type: ignore
 
-if TYPE_CHECKING:  # pragma: no cover - só para tipagem (contracts exige pyspark)
-    from .contracts import Contract
+if TYPE_CHECKING:  # pragma: no cover - só para tipagem (pyspark pode faltar)
+    from pyspark.sql.types import StructType
 
 # Chaves da recomputação de `tabe_calls`: a chamada (`ID_CHAM`) é o grupo recalculado
 # por inteiro; a linha da Silver é o atendimento (`ID_CHAM` + `ID_ATEN`).
 CALLS_RECOMPUTE_KEY = "ID_CHAM"
 CALLS_ROW_KEYS = ["ID_CHAM", "ID_ATEN"]
-# Recorte temporal da leitura do histórico: coluna de data da Silver (é `cluster_by`, o
-# filtro faz *data skipping*) e a folga aplicada à data mais antiga do batch. Um dia
-# cobre a chamada que vira a meia-noite e o evento que chega atrasado dentro do dia.
+# Recorte temporal da leitura do histórico: a coluna de data da Silver e a folga
+# aplicada à data mais antiga do batch. O filtro reduz o histórico considerado e ainda
+# se beneficia do *data skipping*, já que `DT_INIC` participa do liquid clustering de
+# `tabe_calls`. Um dia cobre a chamada que vira a meia-noite e o atraso dentro do dia.
 CALLS_DATE_COL = "DT_INIC"
 CALLS_LOOKBACK_DAYS = 1
 
@@ -152,9 +153,9 @@ class SilverStream:
         já na Silver, e recalcula os indicadores de transferência.
 
         A leitura do alvo é limitada por **dois filtros**: o **temporal**
-        (`DT_INIC >= menor data do batch - CALLS_LOOKBACK_DAYS`, que é *data skipping*
-        sobre o `cluster_by`) e o das **chamadas tocadas** pelo batch — em vez de varrer
-        o histórico inteiro. Sobre esse recorte, descarta as colunas derivadas (serão
+        (`DT_INIC >= menor data do batch - CALLS_LOOKBACK_DAYS`, que corta o histórico
+        considerado e se beneficia do *data skipping* pelo liquid clustering) e o das
+        **chamadas tocadas** pelo batch — em vez de varrer o histórico inteiro. Sobre esse recorte, descarta as colunas derivadas (serão
         recalculadas), sobrepõe pelas linhas novas (`ID_CHAM` + `ID_ATEN`) e aplica a
         janela sobre a chamada completa.
 
@@ -202,16 +203,16 @@ class SilverStream:
         cluster_by: Sequence[str] | None = None,
         expectations: list | None = None,
         dq_results_table: str | None = None,
-        contract: Contract | None = None,
+        contract: StructType | None = None,
         quarantine_table: str | None = None,
         recompute_calls: bool = False,
     ):
         """Roda o stream (AvailableNow) e bloqueia até terminar.
 
-        Por micro-batch: (1) **contrato** da tabela (todas as colunas do schema) —
-        inválidos vão à `quarantine_table` (idempotente por `event_id`), só os válidos
-        seguem; (2) **transform** (renomeação/derivação, sem `from_json` — a Bronze já
-        estruturou);
+        Por micro-batch: (1) **contrato** — estrutura do evento (campos e tipos do
+        schema); o que não bate vai à `quarantine_table` (idempotente por `event_id`) e
+        só o estruturalmente válido segue; (2) **transform** (renomeação/derivação, sem
+        `from_json` — a Bronze já estruturou);
         (3) **recomputação da chamada**, se `recompute_calls` (junta o batch ao
         histórico e reprocessa a chamada inteira — corrige derivações entre batches);
         (4) **gate de DQ**, se informado (falha crítica interrompe); (5) **MERGE**

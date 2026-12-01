@@ -76,10 +76,11 @@ SilverStream(spark).run(
 
 A leitura do alvo é **duplamente recortada**, em vez de varrer o histórico inteiro:
 
-1. **Temporal** — `DT_INIC >= (menor DT_INIC do batch − 1 dia)`. Como `DT_INIC` está no
-   `cluster_by` de `tabe_calls`, o filtro vira *data skipping* no Delta. O dia de folga
-   cobre a chamada que atravessa a meia-noite e o atendimento que chega atrasado dentro
-   do dia.
+1. **Temporal** — `DT_INIC >= (menor DT_INIC do batch − 1 dia)`. O filtro reduz o
+   histórico considerado e, como `DT_INIC` participa do `cluster_by` de `tabe_calls`,
+   tende a se beneficiar do *data skipping* do Delta (que depende das estatísticas dos
+   arquivos). O dia de folga cobre a chamada que atravessa a meia-noite e o atendimento
+   que chega atrasado dentro do dia.
 2. **Chamadas tocadas** — `left_semi` pelos `ID_CHAM` distintos do batch.
 
 Como a Silver é a fonte da verdade, um atendimento que chega atrasado reconcilia a
@@ -94,11 +95,15 @@ Cada notebook Silver passa um conjunto de **expectativas** para o `SilverStream`
 cada micro-batch, antes do MERGE, o gate valida o `transformed_df`, registra o
 resultado em `__dq_results` e **interrompe** o batch em caso de falha crítica:
 
+Como **toda coluna do contrato é obrigatória**, cada uma delas tem seu `not_null` — e
+não só as chaves. Vale notar que `between` e `accepted_values` **ignoram nulo** de
+propósito (uma nota nula não é uma nota fora da faixa), então o `not_null` é o que
+cobre esse caso.
+
 ```python
 from quality import Expectation
 
-checks = [
-    Expectation.not_null("ID_CHAM"),
+checks = [Expectation.not_null(c) for c in ["ID_CHAM", "ID_PESQ", "DT_ENVI", "VL_NOTA"]] + [
     Expectation.unique("ID_PESQ"),
     Expectation.between("VL_NOTA", 0, 10),
 ]
@@ -119,24 +124,42 @@ Severidade `critical` falha o job; `warn` apenas registra. O histórico fica em
 
 ## Data Contract e Quarentena (DLQ)
 
-O **parse estrutural** contra o contrato versionado acontece na Bronze
-([`transforms.contracts`](../Databricks/lib/transforms/contracts.py)). O **schema do
-contrato é a fonte única da verdade**: toda coluna declarada é obrigatória. Na Silver,
-antes do gate de linha, cada micro-batch reforça o contrato validando todas essas
-colunas já estruturadas (sem refazer `from_json`). Um evento com coluna do contrato
-ausente/incompatível — inclusive vindo de payload malformado, cujo parse na Bronze
-produziu nulos — não é descartado em silêncio: é isolado na **quarentena**
-(`__quarantine`) com o **payload original** e o motivo (`missing_or_invalid: <campos>`).
+**Contrato e Data Quality respondem perguntas diferentes** e falham de formas
+diferentes:
+
+| | Pergunta | Avalia | Falha vai para |
+|---|---|---|---|
+| **Contrato** | o evento chegou com a **estrutura** esperada? | campos do schema, tipos compatíveis | `__quarantine` (evento isolado, batch segue) |
+| **Data Quality** | o **conteúdo** é válido? | nulo, faixa, duplicidade, domínio | `__dq_results` + gate (`critical` interrompe o job) |
+
+O contrato é o **schema** da tabela Bronze
+([`transforms.contracts`](../Databricks/lib/transforms/contracts.py)) — sem lista de
+campos obrigatórios à parte, porque obrigatoriedade é regra de conteúdo. O parse
+estrutural (`from_json`) acontece na Bronze; na Silver, cada micro-batch confere a
+estrutura antes do gate, sem refazer `from_json`:
 
 ```python
-CONTRACT = contract_for("surveys_once")   # schema + versão da tabela Bronze
+CONTRACT = contract_for("surveys_once")   # schema do evento na Bronze
 
 SilverStream(spark).run(
     ...,
-    contract=CONTRACT,                    # valida todas as colunas do schema
+    contract=CONTRACT,                    # estrutura: campos e tipos
     quarantine_table="prd.s_dm_callcenter.__quarantine",
 )
 ```
+
+Duas formas de violar o contrato, ambas isoladas na **quarentena** com o **payload
+original** e o motivo:
+
+- `schema_mismatch: <campos>` — a Bronze não entrega uma coluna do contrato, ou entrega
+  com outro tipo. É **drift estrutural**: nenhum evento do batch é confiável, então o
+  batch inteiro é isolado.
+- `unparsed_payload` — o `from_json` não produziu estrutura alguma (payload malformado
+  deixa **todos** os campos do contrato nulos).
+
+Um campo isolado nulo **não** é violação de contrato: a estrutura chegou, o conteúdo é
+que está incompleto. Quem decide o que fazer com isso é o gate
+(`Expectation.not_null("ID_CHAM")` interrompe o job; outras regras podem só registrar).
 
 A escrita da quarentena é **idempotente por `event_id`** (`merge_quarantine`). O
 `event_id` é a **identidade do evento no Event Hub** (`source|partition|offset`), não o

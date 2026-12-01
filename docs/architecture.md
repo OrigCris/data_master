@@ -5,6 +5,17 @@ A arquitetura é **orientada a eventos**, **serverless** onde possível, e
 [Componentização](stacks.md)) e cada camada de processamento é um Databricks Asset
 Bundle independente.
 
+Dois níveis de leitura: a **visão de solução** (o caminho do dado, de ponta a ponta) e
+a **visão técnica** (os serviços Azure que o sustentam).
+
+## Visão de solução
+
+<p align="center">
+  <img src="../Imagens/arquitetura_solucao.png" alt="Arquitetura da solução" width="900px"/>
+</p>
+
+## Visão técnica
+
 <p align="center">
   <img src="../Imagens/arquitetura_tecnica.png" alt="Arquitetura técnica" width="900px"/>
 </p>
@@ -45,7 +56,7 @@ configuração ou no Key Vault. Detalhes em [Ingestão](ingestion.md).
 ## 2. Bronze (landing)
 
 Um job Databricks (**`Trigger.AvailableNow`**) consome cada Event Hub, **parseia o evento
-contra o contrato versionado** e grava na Bronze em **Delta** já estruturado, preservando
+contra o contrato** da tabela e grava na Bronze em **Delta** já estruturado, preservando
 o payload original. As dimensões são geradas em paralelo. A Bronze é **imutável /
 append-only**: nenhuma **regra de negócio** acontece aqui (só estruturação).
 

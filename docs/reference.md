@@ -45,7 +45,7 @@ quantidade/número · `IN_` indicador · `VL_`/`PC_` valor/percentual · `DS_` d
 - **Progresso da Silver**: controlado pelo **checkpoint** do streaming por fonte, em
   `/Volumes/.../checkpoints/silver/<tabela>`.
 - `s_dm_callcenter.__dq_results` — histórico de Data Quality (regras de linha).
-- `s_dm_callcenter.__quarantine` — DLQ: eventos com coluna do contrato ausente/inválida
+- `s_dm_callcenter.__quarantine` — DLQ: eventos fora da **estrutura** do contrato
   (payload original + motivo), em vez de descartados; idempotente por `event_id`.
 - `s_dm_callcenter.__dataset_metrics` — histórico de métricas de dataset (volume,
   freshness) que alimenta a observabilidade.

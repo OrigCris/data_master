@@ -6,7 +6,7 @@ tanto pelos jobs no Databricks quanto pela suíte de testes local (`tests/`).
 
 | Pacote | Responsabilidade | Principais APIs |
 |---|---|---|
-| [`transforms/`](transforms) | Padrão incremental Bronze→Silver (streaming Delta + checkpoint + MERGE), contratos versionados e helpers de estruturação. | `SilverStream`, `merge_upsert`, `merge_quarantine`, `contracts.contract_for`, `validate_contract`, `rename_columns`, `add_period_and_dates`, `add_transfer_indicators` |
+| [`transforms/`](transforms) | Padrão incremental Bronze→Silver (streaming Delta + checkpoint + MERGE), contratos (schema) e helpers de estruturação. | `SilverStream`, `merge_upsert`, `merge_quarantine`, `contracts.contract_for`, `validate_contract`, `rename_columns`, `add_period_and_dates`, `add_transfer_indicators` |
 | [`quality/`](quality) | Framework de Data Quality declarativo com relatório e gate de criticidade. | `Expectation`, `run_expectations`, `QualityReport` |
 | [`security/`](security) | Governança de PII: geradores de SQL das *column masks* do Unity Catalog. | `column_mask_functions_sql`, `apply_column_masks_sql` |
 
@@ -42,7 +42,7 @@ stream.run(
     cluster_by=["CD_PERI", "DT_INIC", "ID_CHAM"],
     expectations=[Expectation.not_null("ID_CHAM")],   # gate de DQ por micro-batch
     dq_results_table="prd.s_dm_callcenter.__dq_results",
-    contract=contract_for("ura_once"),                # todas as colunas do schema
+    contract=contract_for("ura_once"),                # estrutura: campos e tipos
     quarantine_table="prd.s_dm_callcenter.__quarantine",
 )
 

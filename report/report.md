@@ -32,10 +32,12 @@ Arquitetura **orientada a eventos** e **modular**:
 
 1. **Ingestão** — Azure Functions (TimerTrigger) gera eventos coerentes
    (mesmo `id_chamada` entre URA, atendimento e pesquisa) e os envia a três **Event
-   Hubs**, autenticando via **Service Principal** cujos segredos vêm do **Key Vault**
-   (lido por **Managed Identity** — sem segredos no código).
-2. **Bronze** — job Databricks com **`Trigger.AvailableNow`** grava o dado cru em
-   **Delta append-only**; dimensões geradas com Faker.
+   Hubs** pela **Managed Identity** do Function App, com o papel *Azure Event Hubs Data
+   Sender* — sem SAS key, sem SPN e sem Key Vault nesse caminho. (O Key Vault guarda os
+   segredos da SPN **consumidora**, usada pelo Databricks na leitura.)
+2. **Bronze** — job Databricks com **`Trigger.AvailableNow`** preserva o **payload
+   original** e persiste também os campos **estruturados pelo contrato**, em **Delta
+   append-only**; dimensões geradas com Faker.
 3. **Silver** — consumo **incremental** da Bronze por **streaming Delta + checkpoint**
    (`foreachBatch` MERGE), com **MERGE idempotente** por chave de negócio.
 4. **Gold** — visões diárias (**D-1**) materializadas com `replaceWhere`.
