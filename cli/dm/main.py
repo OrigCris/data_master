@@ -370,7 +370,7 @@ def create_cluster(
     spark_version: str = typer.Option("15.4.x-scala2.12", help="Databricks Runtime (LTS)."),
     autotermination: int = typer.Option(20, help="Minutos ociosos até o auto-desligamento."),
     access_mode: str = typer.Option("USER_ISOLATION", "--access-mode",
-                                    help="USER_ISOLATION (Shared) ou SINGLE_USER (Assigned)."),
+                                    help="USER_ISOLATION (Shared, padrão) ou SINGLE_USER (Assigned)."),
     profile: str = typer.Option("prd", "--profile", "-p"),
 ):
     """Cria (ou reutiliza) um cluster all-purpose e imprime o `cluster_id`.
@@ -380,11 +380,12 @@ def create_cluster(
     execução interativa/ad-hoc: os jobs dos bundles sobem com **job cluster** próprio,
     então o id não é escrito em lugar nenhum.
 
-    O modo de acesso padrão é **USER_ISOLATION** (Shared) porque as dimensões da Bronze
-    têm *column mask* do Unity Catalog, e consultar tabela mascarada não é suportado em
-    cluster *assigned*. Use `--access-mode SINGLE_USER` para o caso oposto: a ingestão
-    de streaming, cujo Kafka/Event Hubs precisa de um login callback handler (classe
-    JVM) que cluster Shared bloqueia. Requer o profile configurado
+    O modo de acesso é **USER_ISOLATION** (Shared), que atende o pipeline inteiro — a
+    ingestão por Kafka/OAuth inclusive — e é o único em que o Unity Catalog aplica
+    *column mask*: em cluster *assigned*, consultar tabela mascarada é recusado em vez
+    de devolver dado em claro. `--access-mode SINGLE_USER` existe para trabalho que
+    precise das APIs de baixo nível que o isolamento restringe (RDD, classes JVM
+    próprias), ao custo de não enxergar tabela mascarada. Requer o profile configurado
     (`dm setup-databricks`).
     """
     def dbx(args, check=True):
