@@ -54,6 +54,8 @@ aplica as máscaras às próprias colunas ao ser criada:
 dm run setup-pii-functions -l essential
 ```
 > Alternativa declarativa equivalente: o SQL estático em `database/ddl/004_governance.sql`.
+> O `dm-pipeline` também reaplica as funções antes das dimensões em cada ciclo (o SQL é
+> `CREATE OR REPLACE`), então a ordem não depende deste passo manual ter acontecido.
 
 ## 3. Deploy dos jobs
 Com o profile `prd` já configurado (passo 2), publique:

@@ -35,6 +35,25 @@ Esta página registra as decisões mais relevantes, suas alternativas e os
   par esteja fora da janela não reabre a chamada. O dia de folga cobre a chamada que
   atravessa a meia-noite e o atraso dentro do dia.
 
+### Modo de acesso do compute: isolamento de usuário
+- **Decisão**: o processamento roda em compute com **isolamento de usuário**
+  (`USER_ISOLATION`, "Shared"), não em compute *assigned* (`SINGLE_USER`).
+- **Por quê**: é o único modo em que o Unity Catalog aplica **column mask**. Em cluster
+  *assigned* tudo roda como uma identidade só, com acesso pleno à JVM, e a máscara não
+  é fiscalizável — então consultar tabela mascarada é **recusado**
+  (`ROW_COLUMN_ACCESS_POLICIES_NOT_SUPPORTED_ON_ASSIGNED_CLUSTERS`) em vez de devolver
+  dado em claro. Como a política de PII vive no catálogo e não no pipeline
+  ([ADR-0005](adrs/0005-pii-masking-unity-catalog.md)), quem barra é a plataforma — e
+  em troca o compute precisa ser do tipo que ela sabe fiscalizar.
+- **Alcance**: vale para tudo que toca as dimensões — a criação delas na Bronze e a
+  Gold, que junta `dim_assistentes`. O endpoint Kafka do Event Hubs autentica por OAuth
+  com um *login callback handler* da própria distribuição do Databricks e opera
+  igualmente sob `USER_ISOLATION`, então a ingestão não exige compute separado.
+- **Trade-off**: compute isolado restringe APIs de baixo nível (RDD, classes JVM
+  próprias, parte dos `spark.*` configs). O pipeline usa DataFrame/SQL e `foreachBatch`,
+  todos suportados — mas uma evolução que precise dessas APIs teria de escolher entre
+  elas e o mascaramento no catálogo.
+
 ### Orquestração por dependência (e não por horário)
 - **Decisão**: um job orquestrador (`dm-pipeline`) encadeia dims → silver → gold com
   `depends_on` via `run_job_task`; só o orquestrador tem schedule. A ingestão de
