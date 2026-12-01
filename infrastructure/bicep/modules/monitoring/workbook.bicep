@@ -35,7 +35,10 @@ resource workbook 'Microsoft.Insights/workbooks@2023-06-01' = {
     displayName: workbookDisplayName
     serializedData: serialized
     category: 'workbook'
-    sourceId: logAnalyticsId
+    // Galeria do Azure Monitor, não a do Log Analytics: o workbook cobre Function,
+    // Event Hubs e links do Databricks, então não é "sobre" um recurso só — e é em
+    // Monitor > Workbooks que se procura por ele.
+    sourceId: 'Azure Monitor'
     version: '1.0'
   }
 }
