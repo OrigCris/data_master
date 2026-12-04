@@ -36,7 +36,7 @@ resources:
       tasks:
         - task_key: create_visao_assistentes_gold
           description: Cria/atualiza os dados da tabela visao_assistentes
-          existing_cluster_id: 1201-201520-ztup8yb7
+          existing_cluster_id: 1204-161126-jtnr90ab
           notebook_task:
             notebook_path: ./notebooks/visao_assistentes.ipynb
             base_parameters:
@@ -50,7 +50,7 @@ resources:
 
         - task_key: create_visao_ura_calls_gold
           description: Cria/atualiza os dados da tabela visao_ura_calls
-          existing_cluster_id: 1201-201520-ztup8yb7
+          existing_cluster_id: 1204-161126-jtnr90ab
           notebook_task:
             notebook_path: ./notebooks/visao_ura_calls.ipynb
             base_parameters:

@@ -36,6 +36,6 @@ def ura_calls_surveys(myTimer: func.TimerRequest) -> None:
     sent_surveys = send_events(settings.eh_name_surveys, cred, eventos_survey)
 
     logger.info(
-        "Envio concluído",
-        extra={"counts": {"ura": sent_ura, "calls": sent_calls, "surveys": sent_surveys}},
+        "Envio concluído: ura=%d calls=%d surveys=%d total=%d",
+        sent_ura, sent_calls, sent_surveys, sent_ura + sent_calls + sent_surveys,
     )
